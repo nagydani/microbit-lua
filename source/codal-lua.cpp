@@ -2301,7 +2301,132 @@ int getPort(lua_State *L) {
                     return 1;						\
                   })
 
-#define LUA_NEOPIXEL_COUNT 1
+#define LUA_NEOPIXEL_COUNT 3
+
+#define AILENS_ADDR 40
+
+int ailens_error(lua_State *L) {
+  return luaL_error(L, "AI lens not responding");
+}
+
+int ailens_mode(lua_State *L, char mode) {
+  char buf[2] = { 32, mode };
+  if(i2c_write(AILENS_ADDR, buf, 2) == MICROBIT_OK) {
+    return 0;
+  }
+  return ailens_error(L);
+}
+
+const char numbers[] = "0123456789";
+
+const char letters[] = "ABCDE";
+
+const char things[] = "abcde";
+
+const char others[] =
+  "mousemicro"
+  "bitrulerca"
+  "tpearshipa"
+  "pplecarpen"
+  "dogumbrell"
+  "aairplanec"
+  "lockgrapec"
+  "upleftrigh"
+  "tforwardst"
+  "opbackgree"
+  "nblueyello"
+  "wblackredw"
+  "hite";
+
+const unsigned char offset[] = {
+  0, 5, 13, 18, 21, 25, 29, 34, 37, 40,
+  43, 51, 59, 64, 69, 72, 76, 81, 88, 92,
+  96, 101, 105, 111, 116, 119, 124};
+
+const char balls[] = "ball_xball_bball_r";
+
+const char *ailens_name(size_t i) {
+  return &others[offset[i - 1]];
+}
+
+size_t ailens_length(size_t i) {
+  return offset[i] - offset[i - 1];
+}
+
+int ailens_found(lua_State *L, unsigned char* buf,
+                 const char *name, size_t len) {
+  lua_pushlstring(L, name, len);
+  for(int i = 2; i < 9; i++) lua_pushinteger(L, buf[i]);
+  return 8;
+}
+
+int ailens_check(lua_State *L) {
+  unsigned char buf[9];
+  unsigned char i;
+  if(i2c.read(AILENS_ADDR, buf, 9) != MICROBIT_OK) {
+    return ailens_error(L);
+  }
+  i = buf[1];
+  switch(buf[0]) {
+  case 2:
+    return ailens_found(L, buf, &numbers[i - 1], 1);
+  case 3:
+    return ailens_found(L, buf, ailens_name(i), ailens_length(i));
+  case 4:
+    return ailens_found(L, buf, &letters[i - 1], 1);
+  case 6:
+    return ailens_found(L, buf, "face", 4);
+  case 7:
+    return ailens_found(L, buf, &balls[i < 3 ? i * 6 : 0], 6);
+  case 8:
+    return ailens_found(L, buf, "line", 4);
+  case 9:
+    i += 20;
+    return ailens_found(L, buf, ailens_name(i), ailens_length(i));
+  case 10:
+    return ailens_found(L, buf, &things[i - 1], 1);
+  default:
+    return 0;
+  }
+}
+
+#define LUA_AILENS_FUNCTIONS						\
+   F(seeNothing,  { return ailens_mode(L, 1);				\
+                  })							\
+   F(seeCard,     { return ailens_mode(L, 2);				\
+                  })							\
+   F(seeFace,     { return ailens_mode(L, 6);				\
+                  })							\
+   F(seeBall,     { return ailens_mode(L, 7);				\
+                  })							\
+   F(seeTracking, { return ailens_mode(L, 8);				\
+                  })							\
+   F(seeColor,    { return ailens_mode(L, 9);				\
+                  })							\
+   F(seeThings,   { return ailens_mode(L, 10);				\
+                  })							\
+   F(learn,       { char buf[2];					\
+                    buf[0] = 10;					\
+                    size_t len;						\
+                    const char *s = luaL_checklstring(L, 1, &len);	\
+                    luaL_constcheck(L, len == 1 &&			\
+                                       s[0] >= 'a' && s[0] <= 'e',	\
+                                    1, "must be between 'a' and 'e'");	\
+                    buf[1] = s[0] + 1 - 'a';				\
+                    if(i2c_write(AILENS_ADDR, buf, 2) == MICROBIT_OK){	\
+                      return 0;						\
+                    }							\
+                    return ailens_error(L);				\
+                  })							\
+   F(forget,      { char buf[2];					\
+                    buf[0] = buf[1] = 10;				\
+                    if(i2c_write(AILENS_ADDR, buf, 2) == MICROBIT_OK){	\
+                      return 0;						\
+                    }							\
+                    return ailens_error(L);				\
+                  })							\
+   F(check,       { return ailens_check(L);				\
+                  })
 
 #define LUA_CODAL_CONSTANTS \
     C(MICROBIT_ID_LOGO) \
@@ -2365,6 +2490,7 @@ LUA_AUDIO_FUNCTIONS
 LUA_IO_FUNCTIONS
 LUA_SERIAL_FUNCTIONS
 LUA_PLANETX_FUNCTIONS
+LUA_AILENS_FUNCTIONS
 #undef F
 
 #if CONFIG_ENABLED(DEVICE_BLE)
@@ -2447,6 +2573,10 @@ static const LuaApi l_serial[] = {
 };
 static const LuaApi l_planetx[] = {
     LUA_PLANETX_FUNCTIONS
+    {NULL, NULL, 0}
+};
+static const LuaApi l_ailens[] = {
+    LUA_AILENS_FUNCTIONS
     {NULL, NULL, 0}
 };
 #undef F
@@ -2665,6 +2795,7 @@ static const LuaModule lua_modules[] = {
   {"microbit.ble.uart",      l_ble_uart},
 #endif
   {"planetx",                l_planetx},
+  {"ailens",                 l_ailens},
   {"neopixel",               l_neopixel},
   {"tpbot",                  l_tpbot},
   {"robot",                  l_robot},
