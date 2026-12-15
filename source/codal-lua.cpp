@@ -1485,6 +1485,9 @@ int32_t nezha2_motor_travel(lua_State *L) {
     F(motor_reset, {							\
                     return nezha2_send(L, 0, 29, 0, 245, 0);		\
                   })							\
+    F(motor_stop, {							\
+                    return nezha2_send(L, 0, 95, 0, 245, 0);		\
+                  })							\
     F(motor_spin, {							\
                     int speed = luaL_checkint(L, 2);			\
                     return nezha2_send(L, speed < 0 ? 2 : 1, 96,	\
