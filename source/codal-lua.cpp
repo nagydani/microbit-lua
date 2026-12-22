@@ -1431,7 +1431,7 @@ Pin *joystick_pin(lua_State *L) {
     F(isDown,     { int r;						\
                     Pin *p = joystick_pin(L);				\
                     if(p == NULL) return 0;				\
-                    r = p -> getDigitalValue();				\
+                    r = p -> getDigitalValue(PullMode::Up);		\
                     if(r != 0 && r != 1) return 0;			\
                     lua_pushboolean(L, !r);				\
                     return(1);						\
