@@ -854,7 +854,7 @@ Pin *luaL_checkPin(lua_State *L, int narg) {
                     return 1;						\
                   })							\
     F(setPullUp,  { Pin *pin = luaL_checkPin(L, 1);			\
-                    int r = pin->setPull((PullMode)PullUp);		\
+                    int r = pin->setPull(PullMode::Up);			\
                     lua_pushboolean(L, r == DEVICE_OK);			\
                     return 1;						\
                   })							\
